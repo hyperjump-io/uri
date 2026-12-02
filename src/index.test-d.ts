@@ -86,7 +86,7 @@ parseIri(reference).scheme satisfies string;
 
 // An absolute-URI has no fragment
 // @ts-expect-error An absolute-URI has no fragment
-void parseIri(absoluteIri).fragment;
+parseIri(absoluteIri).fragment satisfies unknown;
 
 // The components are readonly
 // @ts-expect-error The components can't be changed
@@ -176,7 +176,7 @@ urn.nid satisfies string;
 urn.nss satisfies string;
 urn.fComponent satisfies string | undefined;
 // @ts-expect-error A URN's scheme is always urn
-void urn.scheme;
+urn.scheme satisfies unknown;
 
 // The errors say which rule a value didn't match
 declare const error: unknown;
