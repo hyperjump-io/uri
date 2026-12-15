@@ -1434,6 +1434,21 @@ const removeDotSegments = (path) => {
   return output;
 };
 
+// Lowercase the host, decode unreserved ASCII characters, and preserve
+// uppercase hexadecimal digits in the remaining percent-encodings.
+/** @type (host: string) => string */
+const normalizeHost = (host) => {
+  host = host.toLowerCase();
+  if (!host.includes("%")) {
+    return host;
+  }
+
+  return host.replace(pctHex, (match) => {
+    const char = String.fromCharCode(parseInt(match.slice(1), 16));
+    return /^[a-zA-Z0-9._~-]$/.test(char) ? char.toLowerCase() : match.toUpperCase();
+  });
+};
+
 // Normalizing makes components that are the same as parsing the normalized identifier would
 /** @type (strategy: Strategy, components: Components) => Components */
 const normalizeComponents = (strategy, components) => {
@@ -1441,7 +1456,7 @@ const normalizeComponents = (strategy, components) => {
   const normalized = { scheme: components.scheme.toLowerCase(), path: "" };
 
   if (components.authority !== undefined) {
-    const host = /** @type string */ (components.host).toLowerCase();
+    const host = normalizeHost(/** @type string */ (components.host));
     normalized.authority = (components.userinfo === undefined ? "" : components.userinfo + "@")
       + host
       + (components.port === undefined ? "" : ":" + components.port);
