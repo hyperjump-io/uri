@@ -25,8 +25,18 @@ const rootlessPathTests = [
   ["foo:a/./b?c/./d#e/../f", "foo:a/b?c/./d#e/../f"] // Dot segments in query and fragment are left alone
 ];
 
-// Percent-encoding and case, which are the same for any scheme, so these use http
+// Syntax-based percent-encoding and case normalization
 const syntaxTests = [
+  ["foo://%65xample.com/a", "foo://example.com/a"],
+  ["foo://%41BC/a", "foo://abc/a"],
+  ["foo://caf%C3%A9/a", "foo://caf%C3%A9/a"],
+  ["foo://caf%c3%a9/a", "foo://caf%C3%A9/a"],
+  ["foo://a%2eb/a", "foo://a.b/a"],
+  ["foo://a%7eb/a", "foo://a~b/a"],
+  ["foo://a%2fb/a", "foo://a%2Fb/a"],
+  ["foo://EXAMPLE.com/a", "foo://example.com/a"],
+  ["foo://[2001:DB8::1]/a", "foo://[2001:db8::1]/a"],
+  ["foo://USER@%45XAMPLE.com:8080/a", "foo://USER@example.com:8080/a"],
   ["http://example.com/a/..//b", "http://example.com//b"], // Path starting with "//" is fine with an authority
   ["http://example.com/b%2Ec/d/e", "http://example.com/b.c/d/e"], // Unnecessary encoding segment
   ["http://example.com/a/%2E/b", "http://example.com/a/b"], // Encoded dot segment
