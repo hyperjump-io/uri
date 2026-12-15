@@ -1439,12 +1439,14 @@ const removeDotSegments = (path) => {
 /** @type (host: string) => string */
 const normalizeHost = (host) => {
   host = host.toLowerCase();
-  return host.includes("%")
-? host.replace(pctHex, (match) => {
+  if (!host.includes("%")) {
+    return host;
+  }
+
+  return host.replace(pctHex, (match) => {
     const char = String.fromCharCode(parseInt(match.slice(1), 16));
     return /^[a-zA-Z0-9._~-]$/.test(char) ? char.toLowerCase() : match.toUpperCase();
-  })
-: host;
+  });
 };
 
 // Normalizing makes components that are the same as parsing the normalized identifier would
