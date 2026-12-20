@@ -1582,7 +1582,8 @@ const toRelative = (target, base) => {
     return target;
   }
 
-  if (toUri.query !== undefined) {
+  // An empty reference keeps the base's query, so the target's is only needed when it's different
+  if (toUri.query !== undefined && (result !== "" || toUri.query !== fromUri.query)) {
     result += `?${toUri.query}`;
   }
 

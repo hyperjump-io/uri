@@ -28,6 +28,13 @@ const relativeTests = /** @type [string, string, string][] */ ([
   ["web://example.com/a/b", "web://example.com/a/b?q", "b"], // Base has a query and the target doesn't
   ["web://example.com/a/", "web://example.com/a/?q", "./"], // Base has a query and the target doesn't, trailing slash
   ["web://example.com", "web://example.com?q", "web://example.com"], // Base has a query and the target has an empty path
+  ["web://example.com/a?x=1", "web://example.com/a?x=1", ""], // Same query
+  ["web://example.com/a?x=1#f", "web://example.com/a?x=1", "#f"], // Same query, with a fragment
+  ["web://example.com/a?", "web://example.com/a?", ""], // Same empty query
+  ["web://example.com/a?x=2", "web://example.com/a?x=1", "?x=2"], // Different query
+  ["web://example.com/a?", "web://example.com/a?x=1", "?"], // Empty query, base has a query
+  ["web://example.com/a?", "web://example.com/a", "?"], // Empty query, base has none
+  ["web://example.com/b?x=1", "web://example.com/a?x=1", "b?x=1"], // Same query, different path
   ["foo:x", "foo:a", "x"], // Rootless paths with one segment
   ["foo:a/x", "foo:a/b/c", "../x"], // Rootless paths with a common first segment
   ["foo:x", "foo:a/b", "foo:x"], // Rootless paths without a common first segment
