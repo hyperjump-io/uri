@@ -1,6 +1,6 @@
 {
   "name": "@hyperjump/uri",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "A small and fast library for validating parsing and resolving URIs and IRIs",
   "type": "module",
   "main": "./lib/index.js",
