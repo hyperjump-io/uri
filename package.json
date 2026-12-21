@@ -5,6 +5,10 @@
   "type": "module",
   "main": "./lib/index.js",
   "exports": "./lib/index.js",
+  "files": [
+    "lib/",
+    "!lib/*.test.js"
+  ],
   "scripts": {
     "lint": "eslint lib",
     "test": "vitest --watch=false",
