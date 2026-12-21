@@ -20,7 +20,7 @@ The package knows the following schemes:
 | `urn` | RFC 8141 | Has no authority, and its path is a namespace and a name, in ASCII. For more information, see [The `urn` scheme](#the-urn-scheme). | Makes only the scheme and the namespace lowercase, and the hex digits of percent-encoded characters uppercase. Doesn't decode percent-encoding, except in the fragment. |
 | `tag` | RFC 4151 | None. RFC 4151 says not to reject a tag that doesn't follow its syntax. | Makes only the scheme lowercase, and normalizes the fragment. |
 | `data` | RFC 2397 | Has no authority, and its path is a media type, `,`, and the data, in ASCII. For more information, see [The `data` scheme](#the-data-scheme). | Makes only the scheme lowercase, and normalizes the fragment. |
-| `did` | DID 1.1 | Has no authority, and its path is a method name, `:`, and a method-specific ID, in ASCII. The method's name is lowercase. | The same as a scheme that isn't built in, but `normalizeIri` leaves Unicode characters percent-encoded, because a DID is ASCII. |
+| `did` | DID 1.1 | Has no authority, and its path is a method name, `:`, and a method-specific ID, in ASCII. The method's name is lowercase. | The same as a scheme that isn't built in, but the result is always a DID URL. A `%7E` in the DID stays encoded, because a DID can't have `~`, and `..` doesn't remove the DID, so `did:example:a/..` is `did:example:a/`. `normalizeIri` leaves Unicode characters percent-encoded, because a DID is ASCII. |
 
 RFC 8089 doesn't include a query in the syntax of a `file` URI, but the
 package allows one. Node.js makes `file:` URLs with a query, like the

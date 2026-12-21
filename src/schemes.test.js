@@ -381,7 +381,12 @@ describe("Scheme-based normalization", () => {
     ["urn:example:a#%c3%a9", "urn:example:a#%C3%A9"], // A URN is ASCII in an IRI too
     ["TAG:Example.com,2004:a/./%41", "tag:Example.com,2004:a/./%41"], // Only the scheme
     ["tag:example.com,2004:a%7e#%7e%c3%a9", "tag:example.com,2004:a%7e#~é"],
-    ["DID:example:a/./b/%7e", "did:example:a/b/~"], // The syntax-based normalization only
+    ["DID:example:a/./b/%7e", "did:example:a/b/~"], // The syntax-based normalization of the path-abempty
+    ["did:example:%41%2e%7e/%7e", "did:example:A.%7E/~"], // An idchar isn't "~"
+    ["did:example:a/..", "did:example:a/"], // ".." doesn't remove the DID
+    ["did:example:..a/../b", "did:example:..a/b"], // The DID isn't segments
+    ["did:example:./a", "did:example:./a"],
+    ["did:example:a?%7e", "did:example:a?~"],
     ["did:example:a%c3%a9?%c3%a9#%c3%a9", "did:example:a%C3%A9?%C3%A9#%C3%A9"], // A DID is ASCII in an IRI too
     // The data isn't a path, so only the scheme and the fragment are normalized
     ["DATA:Text/Plain,a/../b/./c%7e?%7e#%7e%c3%a9", "data:Text/Plain,a/../b/./c%7e?%7e#~%C3%A9"]

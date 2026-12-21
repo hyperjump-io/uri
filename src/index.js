@@ -71,6 +71,7 @@ import {
  *   readonly name: string;
  *   readonly rule: string;
  *   readonly syntaxNormalization?: boolean;
+ *   readonly dotSegments?: boolean;
  *   readonly ascii?: boolean;
  *   readonly validate?: { readonly [Component in SchemeComponent]?: ComponentRule };
  *   readonly normalize?: {
@@ -259,6 +260,10 @@ const decodeUnreserved = createDecoder(isUnreserved);
 const decodeIUnreserved = createDecoder(isIUnreserved);
 const normalizeUriHost = createHostNormalizer(decodeUnreserved);
 
+// A DID's idchar is unreserved but "~", so a DID decodes those (DID 1.1 §3.2)
+const isIdchar = RegExp.prototype.test.bind(/[a-zA-Z0-9._-]/);
+const decodeIdchars = createDecoder(isIdchar);
+
 // Characters a query allows without percent-encoding, for urlToIri
 const isAllowedInQuery = RegExp.prototype.test.bind(new RegExp(`${unreserved}|${subDelims}|[:@/?]`));
 
@@ -380,16 +385,29 @@ const fileScheme = compileScheme({
 const tagScheme = compileScheme({
   name: "tag",
   rule: "tagURI",
-  syntaxNormalization: false
+  syntaxNormalization: false,
+  dotSegments: false
 });
 
 // DID 1.1 §3.2: did-url = did path-abempty [ "?" query ] [ "#" fragment ], where did = "did:" method-name ":"
 // method-specific-id. So there's no authority, and the path is the rest of the DID and path-abempty. Every rule is
-// ASCII. A method defines its own normalization (§7.1), so only the syntax-based normalization applies.
+// ASCII. A method defines its own normalization (§7.1), so only the syntax-based normalization applies, but to the DID
+// and its path-abempty apart: an idchar isn't "~", so "%7E" stays encoded in the DID, and the DID isn't a segment that
+// ".." can remove.
 const didScheme = compileScheme({
   name: "did",
   rule: "did-url",
+  syntaxNormalization: false,
   ascii: true,
+  normalize: {
+    path: (path) => {
+      const slash = path.indexOf("/");
+      return slash === -1
+        ? decodeIdchars(path)
+        : decodeIdchars(path.slice(0, slash)) + uriStrategy.normalizePath(path.slice(slash));
+    },
+    query: decodeUnreserved
+  },
   validate: {
     authority: "forbidden",
     path: { pattern: didPath, description: `a method name, ":", and a method-specific ID, in ASCII, like example:123456` },
@@ -405,6 +423,7 @@ const dataScheme = compileScheme({
   name: "data",
   rule: "dataurl",
   syntaxNormalization: false,
+  dotSegments: false,
   ascii: true,
   validate: {
     authority: "forbidden",
@@ -876,6 +895,7 @@ function createUrnScheme(namespace) {
     name: "urn",
     rule: "namestring",
     syntaxNormalization: false,
+    dotSegments: false,
     ascii: true,
     validate: urnValidate,
     normalize: urnNormalize
@@ -1369,9 +1389,8 @@ const resolve = (reference, base) => {
       return reference;
     }
 
-    // A scheme that turns off the syntax-based normalization has a path that isn't segments, like a data URL's data,
-    // so a "." in it isn't a dot segment
-    if (findScheme(ref.scheme.toLowerCase())?.syntaxNormalization === false) {
+    // A scheme can have a path that isn't segments, like a data URL's data, so a "." in it isn't a dot segment
+    if (findScheme(ref.scheme.toLowerCase())?.dotSegments === false) {
       return reference;
     }
     target = { ...ref, path: removeDotSegments(ref.path) };

@@ -104,7 +104,7 @@ syntax-based normalization only (see
 | [`file`](schemes/file.md#normalization) | On | A host of `localhost` is empty, and `/.` in front of a path that starts with `//` |
 | [`urn`](schemes/urn.md#normalization) | Off | The NID in lowercase, hex digits in uppercase, and a `uuid` NSS in lowercase |
 | [`tag`](schemes/tag.md#normalization) | Off | Nothing |
-| [`did`](schemes/did.md#normalization) | On | Nothing |
+| [`did`](schemes/did.md#normalization) | Off | The syntax-based normalization, but `~` stays encoded in the DID, and only the path after the DID has dot segments |
 | [`data`](schemes/data.md#normalization) | Off | Nothing |
 
 A scheme's name is lowercased whatever the scheme says.

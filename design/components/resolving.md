@@ -26,7 +26,7 @@ references need no splitting:
 
 | Reference | Result |
 | --- | --- |
-| Has a scheme | The reference, with dot segments removed, unless its scheme turns off the syntax-based normalization (see [Dot segments](#dot-segments)) |
+| Has a scheme | The reference, with dot segments removed, unless its scheme's path isn't segments (see [Dot segments](#dot-segments)) |
 | `""` | The base |
 | `#…` | The base, then the reference |
 | `?…` | The base up to its `?`, if it has one, then the reference |
@@ -120,7 +120,7 @@ The check is skipped where it can't fail:
   are the base's, still hold.
 - A reference with a scheme and no dot segments is returned as it is,
   since it passed a validator when it got its brand. So is one whose
-  scheme turns off the syntax-based normalization, dot segments or not.
+  scheme's path isn't segments, dot segments or not.
 - A reference without an authority, which is merged with the base,
   checks only the path's, the query's, and the fragment's rules. The
   result's authority is the base's. For `http` and `https`, which have
@@ -142,9 +142,11 @@ and IRIs.
 
 ### Dot segments
 
-A reference with a scheme that turns off the syntax-based normalization,
-which is `urn`, `tag`, or `data`, is returned as it is, with its dot
-segments. Its path isn't segments: `data:text/plain,x/a/../b` is the text
+A reference with a scheme whose path isn't segments, which is `urn`,
+`tag`, or `data`, is returned as it is, with its dot segments. The
+scheme says so with `dotSegments: false`. It was the scheme turning off
+the syntax-based normalization until 2026-12-20, when `did` turned it
+off and still has segments after the DID. Its path isn't segments: `data:text/plain,x/a/../b` is the text
 `x/a/../b`, and RFC 8141 compares a URN's `/` and `.` as octets. So a `.`
 in it isn't a dot segment, and removing it changes what the identifier
 says. The URL Standard leaves these paths alone too.

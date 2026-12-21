@@ -31,10 +31,34 @@ values in a query, not syntax.
 
 ## Normalization
 
-The syntax-based normalization only. DID leaves normalization to each
-method (§7.1). Since a DID is ASCII, `normalizeIri` leaves
-percent-encoded Unicode characters encoded (see
-[Normalizing](../normalizing.md#ascii-schemes)).
+The syntax-based normalization only, since DID leaves normalization to
+each method (§7.1). But it's applied to the DID and the `path-abempty`
+after it apart, so the result is still a DID URL:
+
+- **The DID only decodes an `idchar`.** `~` is unreserved but isn't an
+  `idchar`, so `did:example:%7E` stays as it is. The `path-abempty`, the
+  query, and the fragment decode `~`.
+- **Dot segments are only removed from the `path-abempty`.** The DID
+  isn't segments, so `did:example:a/..` is `did:example:a/`, the way
+  `http://a/..` is `http://a/`, and `did:example:..a` keeps its `..a`.
+
+So the scheme turns the syntax-based normalization off and does those
+steps itself, for the path and the query. The fragment gets the
+syntax-based normalization like every fragment. Resolving still removes
+the dot segments of an absolute `did` reference, because DID 1.1 §3.2.1
+says to resolve with RFC 3986 §5 (see [Resolving](#resolving)).
+
+Since a DID is ASCII, `normalizeIri` leaves percent-encoded Unicode
+characters encoded (see [Normalizing](../normalizing.md#ascii-schemes)).
+
+### Rejected
+
+- **The syntax-based normalization of the whole path**, which was how it
+  was until 2026-12-20. `did:example:%7E` was `did:example:~`, and
+  `did:example:a/..` was `did:/`, which aren't DID URLs.
+- **Encoding `~` in the DID again after the syntax-based
+  normalization.** A `~` there can only have been `%7E`, so it's exact,
+  but the dot segments had already removed the DID by then.
 
 ## Resolving
 
