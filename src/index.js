@@ -135,6 +135,7 @@ import {
 /**
  * @typedef {{
  *   form: "uri" | "iri";
+ *   normalizeHost: (host: string) => string;
  *   normalizePath: (path: string) => string;
  *   normalizeQuery: (query: string) => string;
  *   normalizeFragment: (fragment: string) => string;
@@ -250,7 +251,11 @@ const ipLiteralPattern = new RegExp(`^${ipLiteral}$`);
 const isUcschar = new RegExp(`^[${ucschar}]$`, "u");
 const isIprivate = new RegExp(`^${iprivate}$`, "u");
 
-// Characters each component allows without percent-encoding
+// Characters each component allows without percent-encoding. A host only decodes unreserved characters, because RFC 3986
+// §6.2.2.2 only makes those equivalent to their percent-encoding.
+const isUnreserved = RegExp.prototype.test.bind(new RegExp(unreserved));
+const isIUnreserved = RegExp.prototype.test.bind(new RegExp(iunreserved, "u"));
+const normalizeUriHost = createHostNormalizer(isUnreserved);
 const isAllowedInPath = RegExp.prototype.test.bind(new RegExp(`${unreserved}|${subDelims}|[:@]`));
 const isAllowedInIPath = RegExp.prototype.test.bind(new RegExp(`${iunreserved}|${subDelims}|[:@]`, "u"));
 const isAllowedInQuery = RegExp.prototype.test.bind(new RegExp(`${unreserved}|${subDelims}|[:@/?]`));
@@ -304,10 +309,27 @@ const hasXnPrefix = (value) => {
   return false;
 };
 
+// Whether a value has a "%" before the "/" that starts its path, or has no path, when its authority starts at `start`.
+// It can find one in a query that comes before any "/", but it never misses one in the host, and a hint only has to do
+// that. A percent-encoded host is rare, so the value is split then without looking for what's encoded.
+/** @type (value: string, start: number) => boolean */
+const hasPercentBeforePath = (value, start) => {
+  const percent = value.indexOf("%");
+  if (percent === -1) {
+    return false;
+  }
+  const slash = value.indexOf("/", start);
+  return slash === -1 || percent < slash;
+};
+
+// A host is checked as it normalizes, so "%78n--" starts an "xn--" label too (RFC 3986 §6.2.2.2)
+/** @type (host: string) => boolean */
+const hasValidDecodedALabels = (host) => hasValidALabels(host.includes("%") ? normalizeUriHost(host) : host);
+
 // RFC 9110 §4.2.1: http-URI = "http" "://" authority path-abempty [ "?" query ], and its host can't be empty. The
 // default port and an empty path are normalized (§4.2.3). A label that starts with "xn--" is reserved for an
 // internationalized domain name's ASCII form (RFC 5890 §2.3.1), so it has to be one, and normalizeIri converts it to
-// Unicode (RFC 3987 §5.3.3).
+// Unicode (RFC 3987 §5.3.3). It's checked decoded, since that's the host that normalizing makes.
 /** @type (name: string, rule: string, defaultPort: string) => Scheme */
 const httpScheme = (name, rule, defaultPort) => compileScheme({
   name,
@@ -318,8 +340,9 @@ const httpScheme = (name, rule, defaultPort) => compileScheme({
       pattern: httpHost,
       description: "non-empty",
       check: {
-        hint: hasXnPrefix,
-        test: hasValidALabels,
+        // The host can have "xn--" once it's decoded
+        hint: (value) => hasXnPrefix(value) || hasPercentBeforePath(value, name.length + 3),
+        test: hasValidDecodedALabels,
         description: "an internationalized domain name in a label that starts with xn--, like xn--caf-dma"
       }
     }
@@ -438,6 +461,7 @@ const builtInSchemes = [
 /** @type Strategy */
 const uriStrategy = {
   form: "uri",
+  normalizeHost: normalizeUriHost,
   normalizePath: createPathNormalizer(isAllowedInPath),
   normalizeQuery: createQueryNormalizer(isAllowedInQuery),
   normalizeFragment: createQueryNormalizer(isAllowedInQuery)
@@ -446,6 +470,7 @@ const uriStrategy = {
 /** @type Strategy */
 const iriStrategy = {
   form: "iri",
+  normalizeHost: createHostNormalizer(isIUnreserved),
   normalizePath: createPathNormalizer(isAllowedInIPath),
   normalizeQuery: createQueryNormalizer(isAllowedInIQuery),
   normalizeFragment: createQueryNormalizer(isAllowedInIQuery)
@@ -880,6 +905,18 @@ function createPathNormalizer(isAllowed) {
     }
     return hasDotSegment.test(path) ? removeDotSegments(path) : path;
   };
+}
+
+// A host is case-insensitive, except for the hex digits of what stays percent-encoded, which are uppercase
+/**
+ * @param {(value: string) => boolean} isAllowed
+ * @returns {(host: string) => string}
+ */
+function createHostNormalizer(isAllowed) {
+  const replacer = percentEncodedToChar(isAllowed);
+  return (host) => host.includes("%")
+    ? host.replaceAll(percentEncoded, replacer).replace(textOrPercentEncoded, lowercaseText)
+    : host.toLowerCase();
 }
 
 /**
@@ -1434,21 +1471,6 @@ const removeDotSegments = (path) => {
   return output;
 };
 
-// Lowercase the host, decode unreserved ASCII characters, and preserve
-// uppercase hexadecimal digits in the remaining percent-encodings.
-/** @type (host: string) => string */
-const normalizeHost = (host) => {
-  host = host.toLowerCase();
-  if (!host.includes("%")) {
-    return host;
-  }
-
-  return host.replace(pctHex, (match) => {
-    const char = String.fromCharCode(parseInt(match.slice(1), 16));
-    return /^[a-zA-Z0-9._~-]$/.test(char) ? char.toLowerCase() : match.toUpperCase();
-  });
-};
-
 // Normalizing makes components that are the same as parsing the normalized identifier would
 /** @type (strategy: Strategy, components: Components) => Components */
 const normalizeComponents = (strategy, components) => {
@@ -1456,7 +1478,7 @@ const normalizeComponents = (strategy, components) => {
   const normalized = { scheme: components.scheme.toLowerCase(), path: "" };
 
   if (components.authority !== undefined) {
-    const host = normalizeHost(/** @type string */ (components.host));
+    const host = strategy.normalizeHost(/** @type string */ (components.host));
     normalized.authority = (components.userinfo === undefined ? "" : components.userinfo + "@")
       + host
       + (components.port === undefined ? "" : ":" + components.port);
@@ -1492,6 +1514,12 @@ const recompose = (components) => components.scheme + ":"
   + (components.fragment === undefined ? "" : "#" + components.fragment);
 
 const hasDotSegment = /(?:^|\/)\.\.?(?:\/|$)/;
+
+// Text up to the next "%", or a percent-encoded octet, which stays as it is
+const textOrPercentEncoded = new RegExp(`[^%]+|${pctEncoded}`, "g");
+
+/** @type (match: string) => string */
+const lowercaseText = (match) => match.startsWith("%") ? match : match.toLowerCase();
 
 // Consecutive percent-encoded octets are matched together because a non-ASCII character is encoded as a multi-octet
 // UTF-8 sequence. For example, "é" is encoded as "%C3%A9".

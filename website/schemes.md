@@ -46,6 +46,9 @@ isIri("https://xn--abc.example/"); // false
 isIri("https://café.example/"); // true
 ```
 
+A part that starts with `xn--` once it's decoded counts too, so
+`https://%78n--abc.example/` is invalid.
+
 Other hosts aren't checked, and a host like `my_host` is valid.
 
 `normalizeIri` converts the ASCII form to Unicode, so a URL's host and the

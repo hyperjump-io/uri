@@ -117,9 +117,8 @@ oldest is 22, which has `URL.parse` since 22.1, and so do browsers since
   to convert anything.
 - **IP literals are skipped.** An IP literal in a future format can have
   `xn--`, like `[v7.xn--abc]`, but it isn't a domain name.
-- **A percent-encoded label isn't decoded first.** `xn--%63af-dma` doesn't
-  decode, so it's invalid, though `%63` is `c`.
-  Normalizing doesn't decode a host's percent-encoding either.
+- **A percent-encoded label is decoded first**, the way normalizing
+  decodes it (see [A percent-encoded label](#a-percent-encoded-label)).
 
 The answer depends on the runtime: one with an older Unicode version can
 reject a label that a newer one accepts. A label that's accepted always
@@ -131,7 +130,9 @@ so a normalized IRI never names a different host than its input did.
 It's the host rule's check (see [Scheme rules](scheme-rules.md)): a
 function of the host, with a hint, a function of the whole value that
 says whether the check could fail. `http`'s hint finds `xn--` anywhere,
-in any case. The value is only split when the hint matches, so an `http`
+in any case, or a `%` before the first `/` after the scheme's `//`.
+That's a `%` in the host, or one in a query or fragment before any `/`,
+which only costs a split. The value is only split when the hint matches, so an `http`
 URI without `xn--` costs a scan for `--`, which is rare in URLs. `is*`,
 `assert*`, and `resolveIri` run the check after the scheme's pattern
 passes, and a failing check is a `component-mismatch` of the host (see
@@ -145,6 +146,39 @@ because each one scanned every identifier again (see
 for an `http` URI without `xn--`, and an `xn--` label takes about 1.4
 microseconds to check, most of it `URL.parse` (see
 [A-labels](../benchmarks/a-labels.md)).
+
+### A percent-encoded label
+
+The check decodes the host's unreserved characters first, like
+normalizing does (see [Normalizing](normalizing.md#hosts)). RFC 3986
+§6.2.2.2 makes `%78n--zz` the same label as `xn--zz`, so it's invalid,
+and `xn--%63af-dma` is the same as `xn--caf-dma`, so it's valid. A host
+with an encoded label is rare, and RFC 3986 §3.2.2 only lets a producer
+percent-encode a host for UTF-8, so the hint splits any value with a `%`
+in its authority and doesn't look for what's encoded.
+
+The `%` scan made `isIri` and `isUri` of an `http` URI about 4% slower
+without a `%`, and 9% slower with one in the path, on Node.js 26.
+
+#### Rejected
+
+- **Checking the host as it's written**, which was how it was until
+  2026-12-20. Normalizing didn't decode a host then. Once it did,
+  `http://%78n--zz.example/` passed and normalized to
+  `http://xn--zz.example/`, which doesn't, and `normalizeIri` threw on
+  it.
+- **Leaving encoded the octets that decoding would make an `xn--` label
+  from.** The validation stays the same, but the normalization needs a
+  special case, and two spellings of the same label are still checked
+  differently.
+- **A hint that looks for an encoded `x`, `n`, or `-`**,
+  `/%(?:[57]8|[46]e|2d)/i`, anywhere in the value. It made `isIri` of an
+  `http` URI with a `%` in its path 19% slower, and 2.5 times slower
+  with one of those in its path, which it split for nothing.
+- **A loop over the authority's characters to its end**, for a `%`
+  before a `/`, `?`, or `#`. It doesn't split for a `%` in a query
+  before any `/`, but it took 25 nanoseconds, where comparing the first
+  `%` with the first `/` takes 18.
 
 ### Converting
 

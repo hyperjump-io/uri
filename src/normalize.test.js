@@ -25,18 +25,16 @@ const rootlessPathTests = [
   ["foo:a/./b?c/./d#e/../f", "foo:a/b?c/./d#e/../f"] // Dot segments in query and fragment are left alone
 ];
 
-// Syntax-based percent-encoding and case normalization
+// Percent-encoding and case, which are the same for any scheme, so these use http
 const syntaxTests = [
-  ["foo://%65xample.com/a", "foo://example.com/a"],
-  ["foo://%41BC/a", "foo://abc/a"],
-  ["foo://caf%C3%A9/a", "foo://caf%C3%A9/a"],
-  ["foo://caf%c3%a9/a", "foo://caf%C3%A9/a"],
-  ["foo://a%2eb/a", "foo://a.b/a"],
-  ["foo://a%7eb/a", "foo://a~b/a"],
-  ["foo://a%2fb/a", "foo://a%2Fb/a"],
-  ["foo://EXAMPLE.com/a", "foo://example.com/a"],
-  ["foo://[2001:DB8::1]/a", "foo://[2001:db8::1]/a"],
-  ["foo://USER@%45XAMPLE.com:8080/a", "foo://USER@example.com:8080/a"],
+  ["http://%65xample.com/a", "http://example.com/a"], // Unnecessary encoding host
+  ["http://%41BC/a", "http://abc/a"], // A decoded host is lowercased
+  ["http://a%2eb%7Ec/a", "http://a.b~c/a"], // Unreserved characters that aren't letters
+  ["http://a%2fb/a", "http://a%2Fb/a"], // Case normalization of encoding host
+  ["http://a%2Cb/a", "http://a%2Cb/a"], // A host only decodes unreserved characters (RFC 3986 §6.2.2.2)
+  ["http://EXAMPLE.com/a", "http://example.com/a"], // Case normalization of host
+  ["http://[2001:DB8::1]/a", "http://[2001:db8::1]/a"], // Case normalization of IP literal
+  ["http://USER@%45XAMPLE.com:8080/a", "http://USER@example.com:8080/a"], // Only the host of the authority
   ["http://example.com/a/..//b", "http://example.com//b"], // Path starting with "//" is fine with an authority
   ["http://example.com/b%2Ec/d/e", "http://example.com/b.c/d/e"], // Unnecessary encoding segment
   ["http://example.com/a/%2E/b", "http://example.com/a/b"], // Encoded dot segment
@@ -63,7 +61,10 @@ const iriSyntaxTests = [
   ["http://example.com/%41%C3%A9%2F", "http://example.com/Aé%2F"], // Mixed encodings in one sequence
   ["http://example.com/b?caf%C3%A9", "http://example.com/b?café"], // UTF-8 encoding in query
   ["http://example.com/b#caf%C3%A9", "http://example.com/b#café"], // UTF-8 encoding in fragment
-  ["http://example.com/%A9%C3%A9", "http://example.com/%A9é"] // Stray continuation octet
+  ["http://example.com/%A9%C3%A9", "http://example.com/%A9é"], // Stray continuation octet
+  ["http://caf%c3%a9/a", "http://café/a"], // UTF-8 encoding in host
+  ["http://CAF%C3%89/a", "http://café/a"], // A decoded Unicode host is lowercased
+  ["http://caf%e9/a", "http://caf%E9/a"] // Not UTF-8 in host
 ];
 
 describe("normalizeUri", () => {
@@ -74,7 +75,8 @@ describe("normalizeUri", () => {
   test.each([
     ["http://example.com/caf%c3%a9", "http://example.com/caf%C3%A9"],
     ["http://example.com/%41%C3%A9%2F", "http://example.com/A%C3%A9%2F"],
-    ["http://example.com/b?caf%C3%A9", "http://example.com/b?caf%C3%A9"]
+    ["http://example.com/b?caf%C3%A9", "http://example.com/b?caf%C3%A9"],
+    ["http://CAF%c3%a9/a", "http://caf%C3%A9/a"]
   ])("normalizeUri(%s) leaves Unicode encoded", (uri, expected) => {
     expect(normalizeUri(trusted(uri))).to.equal(expected);
   });

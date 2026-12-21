@@ -11,7 +11,9 @@ RFC 9110. The rule name is `http-URI`, or `https-URI`.
 - **A label of the host that starts with `xn--` is an A-label.** This
   isn't a MUST of RFC 9110. It's checked because `normalizeIri` converts
   A-labels to Unicode, and a label that isn't one has no Unicode form
-  (see [Domain names](../domain-names.md)).
+  (see [Domain names](../domain-names.md)). It's checked with the
+  host's unreserved characters decoded, so `%78n--zz` is an invalid
+  label too.
 
 Nothing else about the host is checked, so `http://my_host/` is valid.
 

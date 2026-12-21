@@ -5,7 +5,8 @@ so equivalent identifiers are equal strings:
 
 1. Percent-encoded characters that the component allows without
    encoding are decoded. Consecutive octets are decoded together as UTF-8, so `%C3%A9`
-   is `é` in an IRI. Octets that aren't valid UTF-8 stay encoded.
+   is `é` in an IRI. Octets that aren't valid UTF-8 stay encoded. A host
+   only decodes unreserved characters (see [Hosts](#hosts)).
 2. The hex digits of the rest are made uppercase.
 3. Dot segments are removed from the path, after decoding, because
    decoding can make new ones (`%2E%2E` is `..`).
@@ -44,6 +45,33 @@ removal only with a dot segment.
   already skips itself when it can't change anything, so the scan only
   repeats those tests, and a scheme's normalization needs the components
   split out anyway.
+
+## Hosts
+
+A host decodes the unreserved characters, `unreserved` in a URI and
+`iunreserved` in an IRI, and makes what it decoded lowercase with the
+rest. So `%45XAMPLE.com` is `example.com`, and `CAF%C3%89` is `café` in
+an IRI. The hex digits of what stays encoded are uppercase, like
+`a%2Cb`. RFC 3986 §6.2.2.2 decodes unreserved characters "in any
+component", and §6.2.2.1 makes a host case-insensitive and the hex
+digits uppercase.
+
+The host of an `http` or `https` URI is checked the way it normalizes,
+so a label that decodes to one that starts with `xn--` has to be an
+A-label (see [Domain names](domain-names.md#a-percent-encoded-label)).
+
+### Rejected
+
+- **Making the host lowercase as it's written**, without decoding, which was
+  how it was until 2026-12-20. It lowercased the hex digits too, so
+  `caf%C3%A9` was `caf%c3%a9`, and the host had two normal forms.
+- **Decoding every character a `reg-name` allows**, like the path
+  decodes what a segment allows. RFC 3986 §6.2.2.2 only makes unreserved
+  characters equivalent to their encoding, and a sub-delim in a host is
+  reserved (§2.2).
+- **Decoding only ASCII in an IRI's host.** The path, the query, and the
+  fragment decode Unicode in an IRI, so the host did differently from
+  the rest of the identifier for no reason.
 
 ## Scheme-based normalization
 
@@ -152,7 +180,7 @@ normalization comes with it.
 `normalizeComponents` normalizes parsed components, and `recompose` joins
 components into a string without changing them. The normalized
 components are the ones parsing the normalized identifier would make:
-`authority` is rebuilt with the host in lowercase, and a path that starts
+`authority` is rebuilt with the normalized host, and a path that starts
 with `//` without an authority has `/.` in front of it. Only `normalize*`
 normalizes components. `resolveIri` uses `recompose` for its result.
 
