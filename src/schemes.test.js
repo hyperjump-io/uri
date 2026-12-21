@@ -45,6 +45,12 @@ describe("Built-in schemes", () => {
     ["http://[v7.xn--abc]/", true], // An IP literal isn't a domain name
     ["foo://xn--abc.example/", true], // Only http and https hosts are domain names
     ["http://example.com/xn--abc", true], // Only the host
+    // RFC 3986 §6.2.2.2: a label is the same with its unreserved characters percent-encoded
+    ["http://%78n--abc.example/", false],
+    ["http://X%4E%2D-abc.example/", false],
+    ["http://xn--%63af-dma.example/", true],
+    ["http://%58n--caf-dma.example/", true],
+    ["http://example.com/%78n--abc", true], // Only the host
 
     // RFC 8089 §2: auth-path = [ file-auth ] path-absolute, and file-auth = "localhost" / host
     ["file:///a/b", true],
@@ -361,6 +367,9 @@ describe("Scheme-based normalization", () => {
     ["file://xn--caf-dma.example/a", "file://xn--caf-dma.example/a"],
     ["file://localhost/a", "file:///a"],
     ["file://LocalHost/a", "file:///a"], // The host is lowercased first
+    ["file://%4Cocalhost/a", "file:///a"], // And decoded
+    ["http://%58n--caf-dma.example/", "http://café.example/"], // A-labels are converted after decoding
+    ["http://xn--%63af-dma.example/", "http://café.example/"],
     ["file://host/a/./b", "file://host/a/b"],
     ["file:///a?%7e", "file:///a?~"],
     ["urn:uuid:6E8BC430-9C3A-11D9-9669-0800200C9A66", "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66"],
@@ -394,6 +403,7 @@ describe("Scheme-based normalization", () => {
 
   test("normalizeUri leaves an A-label in ASCII", () => {
     expect(normalizeUri(/** @type Uri */ ("http://XN--CAF-DMA.example/"))).to.equal("http://xn--caf-dma.example/");
+    expect(normalizeUri(/** @type Uri */ ("http://%78n--caf-dma.example/"))).to.equal("http://xn--caf-dma.example/");
   });
 });
 
@@ -403,6 +413,7 @@ describe("Resolving checks the result's scheme rules", () => {
     ["urn:example:a", "?q", "namestring", "query", 1, 2],
     ["http://a/b", "//", "http-URI", "host", 2, 2],
     ["http://a/b", "//xn--abc/c", "http-URI", "host", 2, 9],
+    ["http://a/b", "//%78n--abc/c", "http-URI", "host", 2, 11], // Checked decoded
     ["file:///a", "//h", "file-URI", "path", 3, 3],
     ["did:example:a", "b", "did-url", "path", 0, 1],
     ["did:example:a", "/b", "did-url", "path", 0, 2],

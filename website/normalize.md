@@ -31,7 +31,8 @@ First, the functions apply the following rules from RFC 3986:
 
 1. Decode percent-encoded characters that the component allows without
    encoding. `normalizeIri` decodes Unicode characters too, but
-   `normalizeUri` doesn't.
+   `normalizeUri` doesn't. In the host, only letters, digits, `-`, `.`,
+   `_`, and `~` are decoded, and Unicode characters from `normalizeIri`.
 2. Uppercase the hex digits of percent-encoded characters, like `%2F`.
 3. Remove `.` and `..` segments from the path.
 4. Make the scheme and the host lowercase.
