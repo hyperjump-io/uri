@@ -368,7 +368,10 @@ const fileScheme = compileScheme({
     path: { pattern: filePath, description: "an absolute path, like /a/b" }
   },
   normalize: {
-    host: (host) => host === "localhost" ? "" : host
+    host: (host) => host === "localhost" ? "" : host,
+    // A path-absolute can't start with "//", which removing dot segments can make, like "/.//a". "/." in front keeps it
+    // a path-absolute, the way it keeps a path without an authority from being parsed as one.
+    path: (path) => path.startsWith("//") ? "/." + path : path
   }
 });
 

@@ -43,6 +43,13 @@ authority […] the reference should be normalized to an empty authority"
 (RFC 3986 §6.2.3), and RFC 8089 §2 reads `localhost` "exactly as if no
 authority were present".
 
+Removing dot segments can make a path that starts with `//`, like
+`/.//a`, which a `path-absolute` can't. Then `/.` is put in front of it,
+so `file:///.//a` stays as it is and `file:///a/..//b` is
+`file:///.//b`. The syntax-based normalization does the same for a path
+without an authority, which would be parsed as one (see
+[Normalizing](../normalizing.md#components)).
+
 Windows drive letters aren't compared without case (RFC 8089 Appendix
 E.2, which isn't normative).
 

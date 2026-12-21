@@ -16,7 +16,7 @@ The package knows the following schemes:
 | Scheme | Specification | Rules | Normalization |
 | --- | --- | --- | --- |
 | `http`, `https` | RFC 9110 | Has a host. A part of the host that starts with `xn--` is an internationalized domain name. For more information, see [Domain names](#domain-names). | Removes the default port, `80` or `443`, and an empty port. An empty path is `/`. `normalizeIri` converts an internationalized domain name to Unicode. |
-| `file` | RFC 8089 | Has a path that starts with `/`, and no userinfo or port | A host of `localhost` is empty, so `file://localhost/a` is `file:///a`. |
+| `file` | RFC 8089 | Has a path that starts with `/`, and no userinfo or port | A host of `localhost` is empty, so `file://localhost/a` is `file:///a`. A path that would start with `//` keeps `/.` in front of it, so `file:///a/..//b` is `file:///.//b`. |
 | `urn` | RFC 8141 | Has no authority, and its path is a namespace and a name, in ASCII. For more information, see [The `urn` scheme](#the-urn-scheme). | Makes only the scheme and the namespace lowercase, and the hex digits of percent-encoded characters uppercase. Doesn't decode percent-encoding, except in the fragment. |
 | `tag` | RFC 4151 | None. RFC 4151 says not to reject a tag that doesn't follow its syntax. | Makes only the scheme lowercase, and normalizes the fragment. |
 | `data` | RFC 2397 | Has no authority, and its path is a media type, `,`, and the data, in ASCII. For more information, see [The `data` scheme](#the-data-scheme). | Makes only the scheme lowercase, and normalizes the fragment. |

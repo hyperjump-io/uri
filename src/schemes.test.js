@@ -372,6 +372,8 @@ describe("Scheme-based normalization", () => {
     ["http://xn--%63af-dma.example/", "http://café.example/"],
     ["file://host/a/./b", "file://host/a/b"],
     ["file:///a?%7e", "file:///a?~"],
+    ["file:///.//a", "file:///.//a"], // A path-absolute can't start with "//"
+    ["file:///a/..//b", "file:///.//b"],
     ["urn:uuid:6E8BC430-9C3A-11D9-9669-0800200C9A66", "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66"],
     ["URN:UUID:6e8bc430-9c3a-11d9-9669-0800200c9a66?=a%2fb#c%2fd", "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66?=a%2Fb#c%2Fd"],
     // A fragment gets the syntax-based normalization whatever the scheme turns off

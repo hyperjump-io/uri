@@ -101,7 +101,7 @@ syntax-based normalization only (see
 | Scheme | Syntax-based normalization | What the scheme adds |
 | --- | --- | --- |
 | [`http`, `https`](schemes/http.md#normalization) | On | No default or empty port, `/` for an empty path, and A-labels in Unicode from `normalizeIri` |
-| [`file`](schemes/file.md#normalization) | On | A host of `localhost` is empty |
+| [`file`](schemes/file.md#normalization) | On | A host of `localhost` is empty, and `/.` in front of a path that starts with `//` |
 | [`urn`](schemes/urn.md#normalization) | Off | The NID in lowercase, hex digits in uppercase, and a `uuid` NSS in lowercase |
 | [`tag`](schemes/tag.md#normalization) | Off | Nothing |
 | [`did`](schemes/did.md#normalization) | On | Nothing |
