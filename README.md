@@ -43,7 +43,10 @@ result.
 
 ### Normalize
 These functions apply the following normalization rules.
-1. Decode any unnecessarily percent-encoded characters.
+1. Decode any percent-encoded unreserved characters (`unreserved` for URIs,
+   `iunreserved` for IRIs). Reserved characters stay encoded because decoding
+   them can change the meaning of the identifier. For example, `?q=a%26b` has
+   one parameter and `?q=a&b` has two.
 2. Convert any lowercase characters in the hex numbers of percent-encoded
    characters to uppercase.
 3. Resolve and remove any dot-segments (`/.`, `/..`) in paths.
