@@ -3,10 +3,11 @@
 `normalizeUri` applies the syntax-based normalization of RFC 3986 §6.2.2,
 so equivalent identifiers are equal strings:
 
-1. Percent-encoded characters that the component allows without
-   encoding are decoded. Consecutive octets are decoded together as UTF-8, so `%C3%A9`
-   is `é` in an IRI. Octets that aren't valid UTF-8 stay encoded. A host
-   only decodes unreserved characters (see [Hosts](#hosts)).
+1. Percent-encoded unreserved characters are decoded: `unreserved` in a
+   URI, and `iunreserved` in an IRI. Consecutive octets are decoded together as UTF-8, so `%C3%A9`
+   is `é` in an IRI. Octets that aren't valid UTF-8 stay encoded. A
+   reserved character stays encoded, like `%26` in a query (see
+   [Reserved characters](#reserved-characters)).
 2. The hex digits of the rest are made uppercase.
 3. Dot segments are removed from the path, after decoding, because
    decoding can make new ones (`%2E%2E` is `..`).
@@ -36,8 +37,24 @@ removal only with a dot segment.
 - It keeps its URI and IRI forms, because they decode different
   characters.
 
+## Reserved characters
+
+RFC 3986 §6.2.2.2 decodes "any percent-encoded octet that corresponds to
+an unreserved character". A reserved character is different: "URIs that
+differ in the replacement of a reserved character with its corresponding
+percent-encoded octet are not equivalent" (§2.2). So `?q=a%26b` is one
+parameter and `?q=a&b` is two, and `normalize*` keeps them apart. The
+reserved characters are the gen-delims, `:/?#[]@`, and the sub-delims,
+`!$&'()*+,;=`, in every component.
+
 ## Rejected
 
+- **Decoding every character that the component allows without
+  encoding**, which v1 did, and v2 did until 2026-12-20. It decoded
+  sub-delims, `:`, and `@` in a path, and `/` and `?` too in a query and a
+  fragment. So `?q=a%26b%3Dc` was `?q=a&b=c`, and `?q=1%2B1` was `?q=1+1`,
+  which a form decoder reads as `1 1`. That made identifiers equal that
+  RFC 3986 says aren't, which normalization must never do (§6.1).
 - **Returning the input when a scan finds nothing to change**: no `%`, no
   uppercase letter in the host, and no dot segment. Most registry keys are
   like that. It was measured, and it was slower: 208 to 211 milliseconds
@@ -48,9 +65,8 @@ removal only with a dot segment.
 
 ## Hosts
 
-A host decodes the unreserved characters, `unreserved` in a URI and
-`iunreserved` in an IRI, and makes what it decoded lowercase with the
-rest. So `%45XAMPLE.com` is `example.com`, and `CAF%C3%89` is `café` in
+A host decodes the unreserved characters like every component does, and
+makes what it decoded lowercase with the rest. So `%45XAMPLE.com` is `example.com`, and `CAF%C3%89` is `café` in
 an IRI. The hex digits of what stays encoded are uppercase, like
 `a%2Cb`. RFC 3986 §6.2.2.2 decodes unreserved characters "in any
 component", and §6.2.2.1 makes a host case-insensitive and the hex
@@ -65,9 +81,9 @@ A-label (see [Domain names](domain-names.md#a-percent-encoded-label)).
 - **Making the host lowercase as it's written**, without decoding, which was
   how it was until 2026-12-20. It lowercased the hex digits too, so
   `caf%C3%A9` was `caf%c3%a9`, and the host had two normal forms.
-- **Decoding every character a `reg-name` allows**, like the path
-  decodes what a segment allows. RFC 3986 §6.2.2.2 only makes unreserved
-  characters equivalent to their encoding, and a sub-delim in a host is
+- **Decoding every character a `reg-name` allows**, which the other
+  components did until the same day (see
+  [Reserved characters](#reserved-characters)). A sub-delim in a host is
   reserved (§2.2).
 - **Decoding only ASCII in an IRI's host.** The path, the query, and the
   fragment decode Unicode in an IRI, so the host did differently from
@@ -138,6 +154,12 @@ when it stores and when it looks up, so both use the new step and find
 the same entry. A key kept from an older version, like one in a cache on
 disk, misses once.
 
+A step that made identifiers equal that aren't is a bug, and taking it
+out is a fix too, like decoding reserved characters (see
+[Reserved characters](#reserved-characters)). A key kept from an older
+version misses once the same way. Two identifiers that the older version
+made the same key are different keys now, which is the fix.
+
 A new built-in is a breaking change anyway, for its rules, so its
 normalization comes with it.
 
@@ -187,8 +209,9 @@ normalizes components. `resolveIri` uses `recompose` for its result.
 ## Encoding fragments
 
 `encodeUriFragment` percent-encodes every character a fragment doesn't
-allow, including `%`, and nothing else. A character is encoded if and only
-if normalizing wouldn't decode it, so the result is already normalized.
+allow, including `%`, and nothing else. Normalizing only decodes
+unreserved characters, which it never encodes, and its hex digits are
+uppercase, so the result is already normalized.
 It's for putting something like a JSON Pointer in a fragment.
 
 It returns a plain `string`, with no brand.

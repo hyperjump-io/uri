@@ -179,8 +179,8 @@ export const getQuery: (value: IriReference) => string | undefined;
 /**
  * Normalizes a URI, so that equivalent URIs are equal strings: the
  * syntax-based normalization of RFC 3986 §6.2.2, then its scheme's. It
- * decodes percent-encoded characters that don't need to be encoded,
- * uppercases the hex digits of the ones that do, removes dot segments from
+ * decodes percent-encoded unreserved characters, like `%7E` for `~`,
+ * uppercases the hex digits of the rest, removes dot segments from
  * the path, and lowercases the scheme and host. A built-in scheme can turn
  * the syntax-based normalization off, like `urn`, `tag`, and `data` do, but
  * not for the fragment. Any other scheme gets the syntax-based

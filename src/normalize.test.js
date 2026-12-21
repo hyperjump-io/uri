@@ -31,7 +31,7 @@ const syntaxTests = [
   ["http://%41BC/a", "http://abc/a"], // A decoded host is lowercased
   ["http://a%2eb%7Ec/a", "http://a.b~c/a"], // Unreserved characters that aren't letters
   ["http://a%2fb/a", "http://a%2Fb/a"], // Case normalization of encoding host
-  ["http://a%2Cb/a", "http://a%2Cb/a"], // A host only decodes unreserved characters (RFC 3986 §6.2.2.2)
+  ["http://a%2Cb/a", "http://a%2Cb/a"], // A sub-delim in a host (RFC 3986 §2.2)
   ["http://EXAMPLE.com/a", "http://example.com/a"], // Case normalization of host
   ["http://[2001:DB8::1]/a", "http://[2001:db8::1]/a"], // Case normalization of IP literal
   ["http://USER@%45XAMPLE.com:8080/a", "http://USER@example.com:8080/a"], // Only the host of the authority
@@ -42,8 +42,14 @@ const syntaxTests = [
   ["http://example.com/a/%2E%2E/c", "http://example.com/c"], // Encoded double dot segment after resolving
   ["http://example.com/b%2Fc/d/e", "http://example.com/b%2Fc/d/e"], // Necessary encoding segment
   ["http://example.com/b%2fc/d/e", "http://example.com/b%2Fc/d/e"], // Case normalization of encoding segment
-  ["http://example.com/b?c%2Fd%3Fe", "http://example.com/b?c/d?e"], // Unnecessary encoding query
-  ["http://example.com/b#c%2Fd%3Fe", "http://example.com/b#c/d?e"], // Unnecessary encoding fragment
+  ["http://example.com/b?c%7Ed%2ee", "http://example.com/b?c~d.e"], // Unnecessary encoding query
+  ["http://example.com/b#c%7Ed%2ee", "http://example.com/b#c~d.e"], // Unnecessary encoding fragment
+  // RFC 3986 §2.2: decoding a reserved character changes the identifier, so only unreserved ones are decoded
+  ["http://example.com/b?c%2fd%3fe", "http://example.com/b?c%2Fd%3Fe"], // Gen-delims in a query
+  ["http://example.com/b#c%2fd%3fe", "http://example.com/b#c%2Fd%3Fe"], // Gen-delims in a fragment
+  ["http://example.com/search?q=a%26b%3Dc%2B", "http://example.com/search?q=a%26b%3Dc%2B"], // Sub-delims in a query
+  ["http://example.com/a%3Bv%3D1%2C%40%3A/b", "http://example.com/a%3Bv%3D1%2C%40%3A/b"], // Reserved in a path
+  ["http://example.com/a;v=1?q=a&b#c,d", "http://example.com/a;v=1?q=a&b#c,d"], // Reserved, unencoded
   ["http://example.com/caf%e9", "http://example.com/caf%E9"], // Not UTF-8 (Latin-1 é)
   ["http://example.com/%C3x", "http://example.com/%C3x"], // Truncated UTF-8 sequence
   ["http://example.com/%C0%AF", "http://example.com/%C0%AF"], // Overlong UTF-8 encoding

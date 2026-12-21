@@ -29,10 +29,11 @@ identifiers that you look up in it.
 
 First, the functions apply the following rules from RFC 3986:
 
-1. Decode percent-encoded characters that the component allows without
-   encoding. `normalizeIri` decodes Unicode characters too, but
-   `normalizeUri` doesn't. In the host, only letters, digits, `-`, `.`,
-   `_`, and `~` are decoded, and Unicode characters from `normalizeIri`.
+1. Decode percent-encoded letters, digits, `-`, `.`, `_`, and `~`.
+   `normalizeIri` decodes Unicode characters too, but `normalizeUri`
+   doesn't. Other characters stay encoded, because decoding them changes
+   what the identifier means. For example, `?q=a%26b` has one parameter,
+   and `?q=a&b` has two.
 2. Uppercase the hex digits of percent-encoded characters, like `%2F`.
 3. Remove `.` and `..` segments from the path.
 4. Make the scheme and the host lowercase.

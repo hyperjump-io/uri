@@ -251,15 +251,16 @@ const ipLiteralPattern = new RegExp(`^${ipLiteral}$`);
 const isUcschar = new RegExp(`^[${ucschar}]$`, "u");
 const isIprivate = new RegExp(`^${iprivate}$`, "u");
 
-// Characters each component allows without percent-encoding. A host only decodes unreserved characters, because RFC 3986
-// §6.2.2.2 only makes those equivalent to their percent-encoding.
+// The characters normalizing decodes. RFC 3986 §6.2.2.2 only makes unreserved characters equivalent to their
+// percent-encoding, and decoding a reserved one changes the identifier (§2.2), so "?a=1%26b=2" stays as it is.
 const isUnreserved = RegExp.prototype.test.bind(new RegExp(unreserved));
 const isIUnreserved = RegExp.prototype.test.bind(new RegExp(iunreserved, "u"));
-const normalizeUriHost = createHostNormalizer(isUnreserved);
-const isAllowedInPath = RegExp.prototype.test.bind(new RegExp(`${unreserved}|${subDelims}|[:@]`));
-const isAllowedInIPath = RegExp.prototype.test.bind(new RegExp(`${iunreserved}|${subDelims}|[:@]`, "u"));
+const decodeUnreserved = createDecoder(isUnreserved);
+const decodeIUnreserved = createDecoder(isIUnreserved);
+const normalizeUriHost = createHostNormalizer(decodeUnreserved);
+
+// Characters a query allows without percent-encoding, for urlToIri
 const isAllowedInQuery = RegExp.prototype.test.bind(new RegExp(`${unreserved}|${subDelims}|[:@/?]`));
-const isAllowedInIQuery = RegExp.prototype.test.bind(new RegExp(`${iunreserved}|${subDelims}|[:@/?]`, "u"));
 
 const isAllAllowedInFragment = new RegExp(`^(?:${unreserved}|${subDelims}|[:@/?])*$`);
 const isAllAllowedInIFragment = new RegExp(`^(?:${iunreserved}|${subDelims}|[:@/?])*$`, "u");
@@ -462,18 +463,18 @@ const builtInSchemes = [
 const uriStrategy = {
   form: "uri",
   normalizeHost: normalizeUriHost,
-  normalizePath: createPathNormalizer(isAllowedInPath),
-  normalizeQuery: createQueryNormalizer(isAllowedInQuery),
-  normalizeFragment: createQueryNormalizer(isAllowedInQuery)
+  normalizePath: createPathNormalizer(decodeUnreserved),
+  normalizeQuery: decodeUnreserved,
+  normalizeFragment: decodeUnreserved
 };
 
 /** @type Strategy */
 const iriStrategy = {
   form: "iri",
-  normalizeHost: createHostNormalizer(isIUnreserved),
-  normalizePath: createPathNormalizer(isAllowedInIPath),
-  normalizeQuery: createQueryNormalizer(isAllowedInIQuery),
-  normalizeFragment: createQueryNormalizer(isAllowedInIQuery)
+  normalizeHost: createHostNormalizer(decodeIUnreserved),
+  normalizePath: createPathNormalizer(decodeIUnreserved),
+  normalizeQuery: decodeIUnreserved,
+  normalizeFragment: decodeIUnreserved
 };
 
 // The errors are made in functions because the classes aren't defined until after these are
@@ -894,42 +895,33 @@ function prefixMatchers(components, flags) {
 // segments. For example, "/a/%2E%2E/b" becomes "/a/../b", which needs to be normalized to "/b".
 
 /**
- * @param {(value: string) => boolean} isAllowed
+ * @param {(text: string) => string} decode
  * @returns {(path: string) => string}
  */
-function createPathNormalizer(isAllowed) {
-  const replacer = percentEncodedToChar(isAllowed);
-  return (path) => {
-    if (path.includes("%")) {
-      path = path.replaceAll(percentEncoded, replacer);
-    }
-    return hasDotSegment.test(path) ? removeDotSegments(path) : path;
-  };
+function createPathNormalizer(decode) {
+  return (path) => withoutDotSegments(decode(path));
 }
 
 // A host is case-insensitive, except for the hex digits of what stays percent-encoded, which are uppercase
 /**
- * @param {(value: string) => boolean} isAllowed
+ * @param {(text: string) => string} decode
  * @returns {(host: string) => string}
  */
-function createHostNormalizer(isAllowed) {
-  const replacer = percentEncodedToChar(isAllowed);
-  return (host) => host.includes("%")
-    ? host.replaceAll(percentEncoded, replacer).replace(textOrPercentEncoded, lowercaseText)
-    : host.toLowerCase();
+function createHostNormalizer(decode) {
+  return (host) => host.includes("%") ? decode(host).replace(textOrPercentEncoded, lowercaseText) : host.toLowerCase();
 }
 
 /**
- * @param {(value: string) => boolean} isAllowed
- * @returns {(query: string) => string}
+ * @param {(value: string) => boolean} isDecoded
+ * @returns {(text: string) => string}
  */
-function createQueryNormalizer(isAllowed) {
-  const replacer = percentEncodedToChar(isAllowed);
-  return (query) => query.includes("%") ? query.replaceAll(percentEncoded, replacer) : query;
+function createDecoder(isDecoded) {
+  const replacer = percentEncodedToChar(isDecoded);
+  return (text) => text.includes("%") ? text.replaceAll(percentEncoded, replacer) : text;
 }
 
-// Encoding produces the same percent-encoding normalization does. A character is encoded if and only if it isn't
-// allowed unescaped, so an encoded fragment is already normalized.
+// Encoding only encodes a character the fragment doesn't allow, which normalizing doesn't decode, with uppercase hex
+// digits, so an encoded fragment is already normalized.
 
 /**
  * @param {RegExp} isAllAllowed
